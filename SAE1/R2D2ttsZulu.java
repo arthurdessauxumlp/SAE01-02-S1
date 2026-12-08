@@ -79,12 +79,14 @@ public class R2D2ttsZulu {
      * @return tableau des échantillons
      */
     private static double[] sinus(double frequence, int dureeMs) {
-        throw new RuntimeException() ;
+        int nbEchantillons = (StdAudio.SAMPLE_RATE * dureeMs) / 1000;
+        double echantillons = new double [nbEchantillons];
+        if (frequence == 0.0)
+            return echantillons;
+        for (int i = 0; i < nbEchantillons; i++)
+            echantillons[i] = Math.sin(2.0 * Math.PI * frequence * i / StdAudio.SAMPLE_RATE);
     }
 
-    /*************************************
-     * Méthodes pour l'animation de R2D2 *
-     *************************************/
 
     // Vous définirez ici les méthodes nécessaires pour l'animation de R2D2
 }
