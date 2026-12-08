@@ -18,7 +18,7 @@ public class R2D2ttsZulu {
 
     public static void main(String[] args) {
         String fichierEntree = null;
-        String fichierSortie = null;
+        String fichierSortie = "r2d2.wav"; // Fichier de sortie par défaut
         boolean jouerAudio = true;
 
         // 1. Analyse des options passées en ligne de commande
@@ -27,10 +27,12 @@ public class R2D2ttsZulu {
                 fichierEntree = args[i + 1];
                 i++; // On saute le nom du fichier au tour suivant
             } else if (args[i].equals("-o") && i + 1 < args.length) {
-                fichierSortie = args[i + 1];
+                fichierSortie = args[i + 1]; // Écrase le nom par défaut
                 i++; // On saute le nom du fichier de sortie
             } else if (args[i].equals("-noplay")) {
                 jouerAudio = false;
+            } else if (args[i].equals("-nosave")) {
+                fichierSortie = null;
             }
         }
 
