@@ -18,17 +18,14 @@ public class R2D2ttsZulu {
 
     public static void main(String[] args) {
         String fichierEntree = null;
-        String fichierSortie = "r2d2.wav"; // Fichier de sortie par défaut
+        String fichierSortie = "r2d2.wav";
         boolean jouerAudio = true;
 
-        // 1. Analyse des options passées en ligne de commande
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("-f") && i + 1 < args.length) {
-                fichierEntree = args[i + 1];
-                i++; // On saute le nom du fichier au tour suivant
+                fichierEntree = args[++i];
             } else if (args[i].equals("-o") && i + 1 < args.length) {
-                fichierSortie = args[i + 1]; // Écrase le nom par défaut
-                i++; // On saute le nom du fichier de sortie
+                fichierSortie = args[++i];
             } else if (args[i].equals("-noplay")) {
                 jouerAudio = false;
             } else if (args[i].equals("-nosave")) {
@@ -36,17 +33,15 @@ public class R2D2ttsZulu {
             }
         }
 
-        // 2. Lecture du texte (depuis un fichier ou depuis l'entrée standard)
         String texte;
         if (fichierEntree != null) {
             In lecteur = new In(fichierEntree);
             texte = lecteur.readAll();
         } else {
-            System.out.println("Entrez votre texte (puis Ctrl+D sous Linux/Mac ou Ctrl+Z sous Windows) :");
-            texte = StdIn.readAll();
+            System.out.println("Entrez votre phrase puis appuyez sur Entrée :");
+            texte = StdIn.readLine();
         }
 
-        // 3. Génération et restitution de la bande son
         double[] son = sonDuTexte(texte);
 
         if (fichierSortie != null) {
@@ -55,7 +50,9 @@ public class R2D2ttsZulu {
         }
 
         if (jouerAudio) {
-            StdAudio.play(son);
+            for (int i = 0; i < son.length; i++) {
+                StdAudio.play(son[i]);
+            }
         }
     }
 
@@ -66,35 +63,53 @@ public class R2D2ttsZulu {
      * @return le tableau des échantillons du signal audio
      */
     private static double[] sonDuTexte(String texte) {
-        if (texte.equals(""))
-            return sinus(0,0);
-        int nbEchantillons = (int) (StdAudio.SAMPLE_RATE * (dureeDuTexteMs(texte) / 1000.0));
-        double [] echantillonSymbole;
-        double [] echantillonPause = sinus(0,PAUSE_ENTRE_LETTRES_MS);
-        int lPause= echantillonPause.length;
-        double [] echantillonFin = sinus(0,DUREE_SILENCE_FINAL_MS);
-        int lFin= echantillonFin.length;
-        int l;
-        int pos=0;
-        double[] son = new double[nbEchantillons];
+        if (texte == null || texte.equals("")) {
+            return sinus(0, 0);
+        }
 
-        for (int i =0; i<texte.length(); i++){
-            echantillonSymbole=sonDuSymbole(texte.charAt(i));
-            l=echantillonSymbole.length;
-            for (int k =0; k<l && pos + k < son.length;k++){
-                son[pos+k]=echantillonSymbole[k];
+        double[] echantillonPause = sinus(0, PAUSE_ENTRE_LETTRES_MS);
+        double[] echantillonFin = sinus(0, DUREE_SILENCE_FINAL_MS);
+
+        // Calcul exact de la taille du tableau en additionnant les échantillons réels de chaque morceau
+        int nbEchantillons = 0;
+        for (int i = 0; i < texte.length(); i++) {
+            int dureeSymbole = dureeSymboleMs(texte.charAt(i));
+            if (dureeSymbole > 0) {
+                nbEchantillons += sinus(0, dureeSymbole).length;
+                if (i < texte.length() - 1) {
+                    nbEchantillons += echantillonPause.length;
+                }
             }
-            pos += l;
-            if (i<texte.length() -1) {
-                for (int k = 0; k < lPause && pos + k < son.length; k++) {
+        }
+        nbEchantillons += echantillonFin.length;
+
+        double[] son = new double[nbEchantillons];
+        int pos = 0;
+
+        for (int i = 0; i < texte.length(); i++) {
+            char symbole = texte.charAt(i);
+            if (dureeSymboleMs(symbole) == 0) {
+                continue; // Ignore les caractères non gérés comme \n ou \r
+            }
+
+            double[] echantillonSymbole = sonDuSymbole(symbole);
+            for (int k = 0; k < echantillonSymbole.length; k++) {
+                son[pos + k] = echantillonSymbole[k];
+            }
+            pos += echantillonSymbole.length;
+
+            if (i < texte.length() - 1) {
+                for (int k = 0; k < echantillonPause.length; k++) {
                     son[pos + k] = echantillonPause[k];
                 }
-                pos += lPause;
+                pos += echantillonPause.length;
             }
         }
-        for (int k =0; k<lFin && pos + k < son.length;k++){
-            son[pos+k]=echantillonFin[k];
+
+        for (int k = 0; k < echantillonFin.length; k++) {
+            son[pos + k] = echantillonFin[k];
         }
+
         return son;
     }
 
@@ -135,14 +150,21 @@ public class R2D2ttsZulu {
      */
     private static int dureeDuTexteMs(String texte) {
         int duree = 0;
-        if (texte.equals(""))
+        int d;
+        if (texte == null || texte.equals(""))
             return duree;
         for (int i =0; i<texte.length(); i++){
-            duree += dureeSymboleMs(texte.charAt(i)) + PAUSE_ENTRE_LETTRES_MS;
+            d= dureeSymboleMs(texte.charAt(i));
+            if (d > 0) {
+                duree += d + PAUSE_ENTRE_LETTRES_MS;
+            }
         }
-        duree-=PAUSE_ENTRE_LETTRES_MS;
-        duree+= DUREE_SILENCE_FINAL_MS;
+        if (duree > 0) {
+            duree -= PAUSE_ENTRE_LETTRES_MS;
+        }
+        duree += DUREE_SILENCE_FINAL_MS;
         return duree;
+
     }
 
     /**
@@ -182,4 +204,9 @@ public class R2D2ttsZulu {
     }
 
     // Vous définirez ici les méthodes nécessaires pour l'animation de R2D2
+
+    private static void draw_r2D2(){
+        
+    }
+
 }
